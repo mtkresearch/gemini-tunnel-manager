@@ -150,7 +150,7 @@ namespace GeminiTunnelManager {
             Button ok=Ui.Button("Sign in",true);ok.Location=new Point(304,270);ok.DialogResult=DialogResult.OK;
             Button cancel=Ui.Button("Cancel",false);cancel.Location=new Point(400,270);cancel.DialogResult=DialogResult.Cancel;
             ok.Click+=(s,e)=>{if(UserName.Length==0||Secret.Length==0){MessageBox.Show(this,"Enter the username and credential.");DialogResult=DialogResult.None;}};
-            Controls.AddRange(new Control[]{ok,cancel});AcceptButton=ok;CancelButton=cancel;
+            Controls.AddRange(new Control[]{ok,cancel});AcceptButton=ok;CancelButton=cancel;Ui.StyleDialog(this);
         }
     }
     public sealed class SettingsDialog:Form {
@@ -183,7 +183,7 @@ namespace GeminiTunnelManager {
                 for(int i=0;i<changed.Count;i++){Cluster c=TeamConfig.Current.Clusters[i];c.Server=changed[i].Server;c.Port=changed[i].Port;c.Registry=true;c.HealthCheck="Managed";}
                 TeamConfig.Current.GeminiUrl=url.Text.Trim();TeamConfig.Current.ChromeProfile=profile.Text.Trim();TeamConfig.Save();DialogResult=DialogResult.OK;Close();
             }catch(Exception error){MessageBox.Show(this,error.Message,"Check settings");}};
-            actions.Controls.AddRange(new Control[]{cancel,save});layout.Controls.Add(actions);Controls.Add(layout);CancelButton=cancel;
+            actions.Controls.AddRange(new Control[]{cancel,save});layout.Controls.Add(actions);Controls.Add(layout);CancelButton=cancel;Ui.StyleDialog(this);
         }
     }
     public sealed class ServerInfo {
@@ -282,177 +282,5 @@ with tempfile.TemporaryDirectory(prefix='payload-',dir=cache) as folder:
             uint result=SetThreadExecutionState(requested?0x80000001u:0x80000000u);
             if(result!=0)Active=requested;
         }
-    }
-    public sealed class MainForm:Form {
-        readonly Tunnel[] tunnels;
-        readonly BrowserService browser;
-        readonly NotifyIcon tray;
-        readonly System.Windows.Forms.Timer timer;
-        readonly EventWaitHandle showRequest=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\GeminiTunnelManager-Show-"+TeamConfig.Id);
-        readonly DataGridView grid;
-        readonly TextBox activity,diagnostics;
-        readonly Label chromeStatus;
-        readonly CheckBox keepAwake;
-        readonly Button signIn;
-        readonly TabControl tabs;
-        bool exiting;
-        bool[] resumeTargets;
-        int oldLogLength=-1,chromeTick;
-        public MainForm(Tunnel[] tunnels,BrowserService browser) {
-            this.tunnels=tunnels;this.browser=browser;
-            Text="Gemini Tunnel Manager";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-            Font=new Font("Segoe UI",10);BackColor=Color.FromArgb(239,243,247);
-            Size=new Size(1260,850);MinimumSize=new Size(1120,760);StartPosition=FormStartPosition.CenterScreen;
-            TableLayoutPanel root=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=6,Padding=new Padding(20)};
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute,68));root.RowStyles.Add(new RowStyle(SizeType.Absolute,90));
-            root.RowStyles.Add(new RowStyle(SizeType.Absolute,245));root.RowStyles.Add(new RowStyle(SizeType.Absolute,30));
-            root.RowStyles.Add(new RowStyle(SizeType.Percent,100));root.RowStyles.Add(new RowStyle(SizeType.Absolute,30));
-            Panel header=new Panel{Dock=DockStyle.Fill};
-            header.Controls.Add(new Label{Text="Gemini tunnels",Font=new Font("Segoe UI",25,FontStyle.Bold),AutoSize=true});
-            FlowLayoutPanel topActions=new FlowLayoutPanel{Dock=DockStyle.Right,Width=330,FlowDirection=FlowDirection.RightToLeft};
-            Button trayButton=Ui.Button("To tray",false),settings=Ui.Button("Settings",false),credentials=Ui.Button("SSH sign-in",false);credentials.Width=110;
-            trayButton.Click+=(s,e)=>Hide();settings.Click+=async(s,e)=>await EditSettings();
-            credentials.Click+=async(s,e)=>{
-                Tunnel tunnel=Selected;
-                if(tunnel.ServerBusy){MessageBox.Show(this,"Wait for the server operation to finish.");return;}
-                bool resume=tunnel.Read().Desired;await tunnel.Stop();
-                PromptCredential(tunnel.Config,"");if(resume)tunnel.Start();
-            };
-            topActions.Controls.AddRange(new Control[]{trayButton,settings,credentials});header.Controls.Add(topActions);root.Controls.Add(header);
-            Panel browserPanel=new Panel{Dock=DockStyle.Fill,BackColor=Color.White,Margin=new Padding(0,0,0,14)};
-            chromeStatus=new Label{Text="Shared Chrome · checking",Location=new Point(14,12),AutoSize=true};
-            keepAwake=new CheckBox{Text="Keep PC awake while tunnels run",Checked=TeamConfig.Current.KeepAwake,Location=new Point(14,40),Width=330};
-            ToolTip hint=new ToolTip();hint.SetToolTip(keepAwake,"Prevents automatic idle sleep. Forced sleep and lid-close sleep interrupt SSH; the app reconnects after wake.");
-            keepAwake.CheckedChanged+=(s,e)=>{TeamConfig.Current.KeepAwake=keepAwake.Checked;TeamConfig.Save();};
-            FlowLayoutPanel browserActions=new FlowLayoutPanel{Dock=DockStyle.Right,Width=220,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(0,13,8,0)};
-            Button openLogs=Ui.Button("Open logs",false);signIn=Ui.Button("Sign in",false);
-            openLogs.Click+=(s,e)=>Process.Start("explorer.exe",Paths.Quote(Paths.Logs));signIn.Click+=async(s,e)=>await SignIn();
-            browserActions.Controls.AddRange(new Control[]{openLogs,signIn});
-            browserPanel.Controls.AddRange(new Control[]{chromeStatus,keepAwake,browserActions});root.Controls.Add(browserPanel);
-            grid=new DataGridView{Dock=DockStyle.Fill,ReadOnly=true,AllowUserToAddRows=false,AllowUserToDeleteRows=false,AllowUserToResizeRows=false,RowHeadersVisible=false,MultiSelect=false,SelectionMode=DataGridViewSelectionMode.FullRowSelect,BackgroundColor=Color.White,BorderStyle=BorderStyle.None,AutoGenerateColumns=false,ColumnHeadersHeight=38,ColumnHeadersHeightSizeMode=DataGridViewColumnHeadersHeightSizeMode.DisableResizing};
-            grid.DefaultCellStyle.SelectionBackColor=Color.FromArgb(228,237,247);grid.DefaultCellStyle.SelectionForeColor=Color.FromArgb(20,40,65);
-            grid.DefaultCellStyle.Padding=new Padding(5);grid.RowTemplate.Height=62;grid.DefaultCellStyle.WrapMode=DataGridViewTriState.True;
-            grid.Columns.Add(new DataGridViewTextBoxColumn{Name="Cluster",HeaderText="Cluster",Width=112});
-            grid.Columns.Add(new DataGridViewTextBoxColumn{Name="Tunnel",HeaderText="Tunnel",Width=95});
-            grid.Columns.Add(new DataGridViewTextBoxColumn{Name="Server",HeaderText="Antigravity server / login",AutoSizeMode=DataGridViewAutoSizeColumnMode.Fill,MinimumWidth=190});
-            grid.Columns.Add(new DataGridViewTextBoxColumn{Name="Port",HeaderText="Port",Width=65});
-            AddButton("Start",58);AddButton("Stop",58);AddButton("Restart",70);AddButton("Setup server",103);AddButton("Check server",103);AddButton("Troubleshoot",110);
-            foreach(Tunnel tunnel in tunnels)grid.Rows.Add(tunnel.Config.Name,"Stopped","Not checked",tunnel.Config.Port);
-            grid.CellContentClick+=async(s,e)=>await Act(e.RowIndex,e.ColumnIndex);
-            grid.SelectionChanged+=(s,e)=>{oldLogLength=-1;UpdateMonitor();if(grid.CurrentCell!=null)File.WriteAllText(Path.Combine(Paths.Root,"seat-server.txt"),Selected.Config.Server+Environment.NewLine);};
-            root.Controls.Add(grid);
-            root.Controls.Add(new Label{Text="Setup server installs user-level scripts and verifies Gemini login. Start coding sessions yourself with agi.",Dock=DockStyle.Fill,ForeColor=Color.FromArgb(65,80,96)});
-            tabs=new TabControl{Dock=DockStyle.Fill};activity=MonitorBox();diagnostics=MonitorBox();
-            TabPage logsPage=new TabPage("Activity");logsPage.Controls.Add(activity);TabPage checksPage=new TabPage("Troubleshooting");checksPage.Controls.Add(diagnostics);
-            tabs.TabPages.AddRange(new TabPage[]{logsPage,checksPage});root.Controls.Add(tabs);
-            root.Controls.Add(new Label{Text="Close or minimize to keep running in the tray. Tray → Quit stops managed tunnels. Actual sleep interrupts the connection.",Dock=DockStyle.Fill,TextAlign=ContentAlignment.BottomLeft,ForeColor=Color.FromArgb(75,90,105)});
-            Controls.Add(root);
-            ContextMenuStrip menu=new ContextMenuStrip();menu.Items.Add("Open monitor",null,(s,e)=>Restore());
-            menu.Items.Add("Start all",null,(s,e)=>{foreach(Tunnel tunnel in tunnels)tunnel.Start();});
-            menu.Items.Add("Stop all",null,async(s,e)=>await Task.WhenAll(tunnels.Select(t=>t.Stop())));
-            menu.Items.Add(new ToolStripSeparator());menu.Items.Add("Quit",null,async(s,e)=>await Quit());
-            tray=new NotifyIcon{Icon=Icon,Text="Gemini Tunnel Manager",Visible=true,ContextMenuStrip=menu};tray.DoubleClick+=(s,e)=>Restore();
-            Resize+=(s,e)=>{if(WindowState==FormWindowState.Minimized)Hide();};
-            FormClosing+=(s,e)=>{if(!exiting){e.Cancel=true;Hide();}};
-            Access.Prompt=(cluster,error)=>{
-                if(IsDisposed||!IsHandleCreated)return false;
-                return (bool)Invoke((Func<bool>)(()=>PromptCredential(cluster,error)));
-            };
-            SystemEvents.PowerModeChanged+=PowerChanged;
-            timer=new System.Windows.Forms.Timer{Interval=1000};
-            timer.Tick+=(s,e)=>{
-                if(showRequest.WaitOne(0))Restore();
-                int running=0;
-                for(int i=0;i<tunnels.Length;i++){
-                    Snapshot status=tunnels[i].Read();ServerInfo server=tunnels[i].ServerStatus;
-                    grid.Rows[i].Cells["Tunnel"].Value=status.State;
-                    grid.Rows[i].Cells["Tunnel"].ToolTipText=status.Detail+(status.Checked==DateTime.MinValue?"":Environment.NewLine+"Checked "+status.Checked.ToLocalTime().ToString("HH:mm:ss")+"; SSH health probe "+status.Latency+" ms");
-                    grid.Rows[i].Cells["Port"].Value=status.Port;
-                    grid.Rows[i].Cells["Server"].Value=server.State+(server.State=="Ready"?" · "+server.Cli:"");
-                    grid.Rows[i].Cells["Server"].ToolTipText=server.Detail;
-                    grid.Rows[i].Cells["Tunnel"].Style.ForeColor=status.State=="Running"?Color.FromArgb(15,126,78):status.State=="Blocked"?Color.Firebrick:Color.FromArgb(55,76,98);
-                    if(status.State=="Running")running++;
-                }
-                tray.Text="Gemini tunnels: "+running+" of "+tunnels.Length+" running";
-                Awake.Update(keepAwake.Checked&&tunnels.Any(t=>t.Read().Desired||t.ServerBusy));
-                keepAwake.Text=Awake.Active?"Keep awake · active":"Keep PC awake while tunnels run";
-                UpdateMonitor();
-                if(chromeTick++%5==0)Task.Run(()=>BrowserService.Ready()).ContinueWith(result=>{
-                    if(!IsDisposed&&IsHandleCreated)BeginInvoke((Action)(()=>chromeStatus.Text=result.Result?"Shared Chrome · ready":"Shared Chrome · stopped"));
-                });
-            };timer.Start();
-        }
-        Tunnel Selected{get{int row=grid.CurrentCell==null?0:grid.CurrentCell.RowIndex;return tunnels[Math.Max(0,Math.Min(row,tunnels.Length-1))];}}
-        void AddButton(string name,int width){grid.Columns.Add(new DataGridViewButtonColumn{Name=name,HeaderText="",Text=name,UseColumnTextForButtonValue=true,Width=width,FlatStyle=FlatStyle.Flat});}
-        static TextBox MonitorBox(){return new TextBox{Multiline=true,ReadOnly=true,WordWrap=true,ScrollBars=ScrollBars.Vertical,Dock=DockStyle.Fill,Font=new Font("Consolas",10),BackColor=Color.FromArgb(22,31,43),ForeColor=Color.FromArgb(218,229,239),BorderStyle=BorderStyle.None};}
-        void UpdateMonitor(){if(grid==null||activity==null)return;string text=Selected.LogText();if(text.Length==oldLogLength)return;activity.Text=text;oldLogLength=text.Length;activity.SelectionStart=activity.TextLength;activity.ScrollToCaret();}
-        bool PromptCredential(Cluster cluster,string error){
-            using(CredentialDialog dialog=new CredentialDialog(cluster,error)){
-                if(dialog.ShowDialog(this)!=DialogResult.OK)return false;
-                string host=cluster.Server.Contains("@")?cluster.Server.Substring(cluster.Server.IndexOf('@')+1):cluster.Server;
-                cluster.Server=dialog.UserName+"@"+host;TeamConfig.Validate(cluster);
-                CredentialStore.Write(cluster,dialog.Secret,dialog.Kind,dialog.Remember);TeamConfig.Save();
-                return true;
-            }
-        }
-        async Task Act(int row,int column){
-            if(row<0||column<0)return;Tunnel tunnel=tunnels[row];string action=grid.Columns[column].Name;
-            try{
-                if(action=="Start")tunnel.Start();
-                else if(action=="Stop")await tunnel.Stop();
-                else if(action=="Restart"){await tunnel.Stop();tunnel.Start();}
-                else if(action=="Setup server"){
-                    if(tunnel.ServerBusy)return;
-                    if(MessageBox.Show(this,"Install or update Antigravity under this SSH user's home on "+tunnel.Config.Name+"? Missing Node and CLI prerequisites will be downloaded over HTTPS. Coding sessions are launched separately with agi.","Set up server",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
-                    await tunnel.Stop();
-                    await tunnel.InstallServer();
-                    tunnel.Start();
-                    Stopwatch connection=Stopwatch.StartNew();
-                    while(connection.Elapsed.TotalSeconds<100&&tunnel.Read().State!="Running"&&tunnel.Read().State!="Blocked")await Task.Delay(500);
-                    ServerInfo info=await tunnel.CheckServer(true);
-                    if(info.State=="Sign-in required"&&MessageBox.Show(this,"The server is installed. Open the company Gemini sign-in now?","Gemini login",MessageBoxButtons.YesNo)==DialogResult.Yes){await SignIn();await tunnel.CheckServer(true);}
-                    else if(info.State=="Tunnel offline")MessageBox.Show(this,"Server installation completed. Wait for the tunnel to reach Running, then click Check server to verify login.");
-                }else if(action=="Check server"){
-                    if(tunnel.ServerBusy)return;
-                    await tunnel.CheckServer(true);
-                }else if(action=="Troubleshoot"){
-                    tabs.SelectedIndex=1;diagnostics.Text="Checking SSH, Chrome, the reverse listener, and the server setup…";
-                    string report=await tunnel.Diagnose();ServerInfo server=await tunnel.CheckServer(false);
-                    diagnostics.Text=report+Environment.NewLine+"Antigravity: "+server.State+Environment.NewLine+server.Detail;
-                }
-            }catch(Exception error){MessageBox.Show(this,error.Message,"Cluster operation failed",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
-        }
-        public Task ConfigureConnections(){return EditSettings();}
-        async Task EditSettings(){
-            if(tunnels.Any(t=>t.ServerBusy)){MessageBox.Show(this,"Wait for server operations to finish before changing connections.");return;}
-            bool[] resume=tunnels.Select(t=>t.Read().Desired).ToArray();
-            await Task.WhenAll(tunnels.Select(t=>t.Stop()));
-            using(SettingsDialog dialog=new SettingsDialog())dialog.ShowDialog(this);
-            for(int i=0;i<tunnels.Length;i++)if(resume[i])tunnels[i].Start();
-        }
-        async Task SignIn(){
-            if(TeamConfig.Current.GeminiUrl.Contains("YOUR_CONFIG_ID")){await EditSettings();if(TeamConfig.Current.GeminiUrl.Contains("YOUR_CONFIG_ID"))return;}
-            if(MessageBox.Show(this,"Restart the shared Gemini Chrome profile in a visible window for company sign-in?","Gemini sign-in",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
-            bool[] resume=tunnels.Select(t=>t.Read().Desired).ToArray();signIn.Enabled=false;
-            try{await Task.WhenAll(tunnels.Select(t=>t.Stop()));await Task.Run(()=>browser.OpenSignIn());MessageBox.Show(this,"Finish the company Google sign-in in Chrome, then return here and click OK.");}
-            catch(Exception error){MessageBox.Show(this,error.Message,"Sign-in failed");}
-            finally{signIn.Enabled=true;for(int i=0;i<tunnels.Length;i++)if(resume[i])tunnels[i].Start();}
-        }
-        void PowerChanged(object sender,PowerModeChangedEventArgs e){
-            if(IsDisposed||!IsHandleCreated)return;
-            if(e.Mode==PowerModes.Suspend){resumeTargets=tunnels.Select(t=>t.Read().Desired).ToArray();return;}
-            if(e.Mode==PowerModes.Resume)BeginInvoke((Action)(async()=>{
-                bool[] targets=resumeTargets??tunnels.Select(t=>t.Read().Desired).ToArray();
-                await Task.WhenAll(tunnels.Select(t=>t.Stop()));await Task.Delay(5000);
-                for(int i=0;i<tunnels.Length;i++)if(targets[i])tunnels[i].Start();
-            }));
-        }
-        public void Restore(){Show();WindowState=FormWindowState.Normal;Activate();}
-        async Task Quit(){
-            if(tunnels.Any(t=>t.Read().Desired||t.ServerBusy)&&MessageBox.Show(this,"Stop managed tunnels and quit? Any active server setup may need to be retried.","Quit",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
-            await Task.WhenAll(tunnels.Select(t=>t.Stop()));Awake.Update(false);CredentialStore.Cleanup();
-            SystemEvents.PowerModeChanged-=PowerChanged;timer.Stop();tray.Visible=false;tray.Dispose();showRequest.Dispose();exiting=true;Close();
-        }
-        public void SavePreview(string file){using(Bitmap image=new Bitmap(Width,Height)){DrawToBitmap(image,new Rectangle(0,0,Width,Height));image.Save(file);}}
     }
 }

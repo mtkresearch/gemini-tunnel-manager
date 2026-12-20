@@ -12,3 +12,4 @@
 *.json text eol=lf
 *-reference text eol=lf
 *.ico binary
+*.png binary

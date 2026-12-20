@@ -18,6 +18,6 @@ if(-not $NoPackage){
 }
 & $compiler /nologo /codepage:65001 /target:exe /platform:x64 /optimize+ /out:"$root\GeminiSshAskPass.exe" /reference:System.Security.dll /reference:System.Web.Extensions.dll "$root\GeminiSshAskPass.cs"
 if($LASTEXITCODE -ne 0){throw 'SSH credential helper compilation failed.'}
-& $compiler /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ /out:"$root\Gemini Tunnel Manager.next.exe" /win32icon:"$root\Gemini.ico" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Management.dll /reference:System.Web.Extensions.dll /reference:System.Security.dll "$root\GeminiTunnelManager.cs" "$root\TeamFeatures.cs" "$root\AssemblyInfo.cs"
+& $compiler /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ /out:"$root\Gemini Tunnel Manager.next.exe" /win32icon:"$root\Gemini.ico" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Management.dll /reference:System.Web.Extensions.dll /reference:System.Security.dll "$root\GeminiTunnelManager.cs" "$root\TeamFeatures.cs" "$root\MonitorForm.cs" "$root\MonitorTheme.cs" "$root\AssemblyInfo.cs"
 if($LASTEXITCODE -ne 0){throw 'App compilation failed.'}
 Write-Host 'Built Gemini Tunnel Manager.next.exe and verified server package.'

@@ -439,14 +439,6 @@ namespace GeminiTunnelManager {
             if(!AssignProcessToJobObject(job,process))throw new System.ComponentModel.Win32Exception();
         }
     }
-    public static class Ui {
-        public static Button Button(string text,bool primary) {
-            Button b=new Button { Text=text,Width=86,Height=32,FlatStyle=FlatStyle.Flat,Margin=new Padding(3),Cursor=Cursors.Hand };
-            b.FlatAppearance.BorderColor=Color.FromArgb(210,219,228);
-            b.BackColor=primary?Color.FromArgb(30,78,126):Color.White;
-            b.ForeColor=primary?Color.White:Color.FromArgb(35,48,63); return b;
-        }
-    }
     public static class Program {
         [STAThread] public static int Main(string[] args) {
             Directory.CreateDirectory(Paths.Logs);

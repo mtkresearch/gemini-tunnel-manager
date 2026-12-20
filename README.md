@@ -2,7 +2,7 @@
 
 Windows tray app for company Gemini seat tunnels and per-user Antigravity setup on Linux clusters.
 
-## Download v1.0.0
+## Download
 
 Download the Windows x64 ZIP from the [GitHub Releases page](https://github.com/mtkresearch/gemini-tunnel-manager/releases/latest). Extract the entire ZIP.
 
@@ -14,6 +14,27 @@ Download the Windows x64 ZIP from the [GitHub Releases page](https://github.com/
 - Published binaries are unsigned. Managed Windows environments may require your organization's normal approval/signing process.
 
 Each release includes SHA256SUMS for the ZIP and a per-file release manifest. The installer verifies the manifest before preparing downloaded scripts or copying files. It preserves existing local connection settings during updates.
+
+## Screenshots
+
+The monitor shows each cluster's connection health, SSH probe latency, connected duration and server status, with independent tunnel controls.
+
+![Gemini Tunnel Manager with three running cluster connections](https://raw.githubusercontent.com/mtkresearch/gemini-tunnel-manager/main/docs/screenshots/monitor.png)
+
+<details>
+<summary>Troubleshooting and connection settings</summary>
+
+Per-cluster troubleshooting keeps diagnostic output beside the connection controls.
+
+![Per-cluster troubleshooting with an example SSH connection failure](https://raw.githubusercontent.com/mtkresearch/gemini-tunnel-manager/main/docs/screenshots/troubleshooting.png)
+
+Settings let each team member configure their own SSH targets, Gemini URL and dedicated Chrome profile.
+
+![Connection settings with example SSH aliases and a generic Chrome profile path](https://raw.githubusercontent.com/mtkresearch/gemini-tunnel-manager/main/docs/screenshots/settings.png)
+
+</details>
+
+Screenshots use preview data. Hostnames, timing values and diagnostics are examples; no personal credentials or private network addresses are shown.
 
 ## Install from source
 
@@ -27,9 +48,9 @@ SSH targets default to colglx1200, colglx2002 and colglx2003. Set each entry to 
 
 ## Daily use
 
-- Start, Stop and Restart control each cluster's Gemini reverse tunnel.
+- Each cluster has a connection panel with Start, Stop and Restart controls, live SSH probe latency, connected duration and Antigravity status.
 - Setup server installs or updates the per-user Antigravity program, checks Node and the CLI, and verifies Gemini login after starting the tunnel.
-- Check server refreshes installation, CLI, tunnel and Gemini sign-in status.
+- Check server refreshes installation, CLI, tunnel and Gemini sign-in status. The Activity and Troubleshooting views retain separate output for the selected cluster.
 - Troubleshoot checks the laptop browser, SSH, the reverse listener and server status.
 - Sign in opens the dedicated Chrome profile for your company Google sign-in. Complete any MFA yourself.
 - Closing or minimizing the monitor hides it to the system tray. Use tray Quit to stop managed tunnels.
@@ -76,7 +97,7 @@ Logs contains monitor and server-setup diagnostics. seat-tunnel-logs contains SS
 
 ## Build and internal distribution
 
-Run Package-Release.ps1 -Version 1.0.0 to build a downloadable Windows ZIP and SHA256SUMS under Release.
+Run Package-Release.ps1 -Version 1.1.0 to build a downloadable Windows ZIP and SHA256SUMS under Release.
 
 Run Build.ps1 to compile Gemini Tunnel Manager.next.exe, build the SSH askpass helper, and regenerate the checksummed server package. This uses the Windows .NET Framework compiler and does not require a downloaded NuGet toolchain.
 
@@ -91,3 +112,7 @@ The app and installer are unsigned local builds. Use the company's normal code-s
 The seat transport exposes Chrome DevTools through a TCP loopback listener on each Linux host. Other accounts on that same host may be able to connect to that port. This design assumes trusted, company-approved cluster users. Review this access boundary and the dedicated browser profile with the company security team before wider rollout.
 
 Managed server watchdogs release their own user SSH session after repeated laptop CDP failures. This reduces stale listener conflicts after network loss or sleep.
+
+## UI verification
+
+Run Tests/Run-UiSmoke.ps1 to exercise all cluster action mappings, per-cluster diagnostics, status and busy controls, and standard/compact/enlarged layouts. Native preview windows appear briefly. The checks do not connect to SSH or change saved settings. Screenshots and test binaries are stored under ignored .oil-ui. DESIGN.md records the monitor's visual and interaction rules.
