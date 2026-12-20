@@ -1,0 +1,7 @@
+{
+  "name": "gemini-relay",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "OpenAI-compatible relay for MediaTek's Gemini Enterprise seat (in-process, no external gateway binary)"
+}

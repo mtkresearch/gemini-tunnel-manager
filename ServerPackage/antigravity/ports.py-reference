@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""Per-user port registry for the OpenCode-MTK Linux package (shared NFS).
+
+Gives every user of a shared GPU server their own, stable seat ports so they
+never collide:
+
+  CDP=<port>    server-side end of the laptop SSH tunnel (seat Chrome)
+  RELAY=<port>  the in-process gemini-relay inside the user's opencode
+
+Usage:
+  python3 ports.py            claim/print ports for $USER (or pass a username)
+  python3 ports.py <user>     same, for that server username
+
+The registry lives in ports.json next to this script. When the share is not
+writable, falls back to deterministic ports derived from the username (still
+unique per user, but without collision checking).
+"""
+import hashlib
+import json
+import os
+import random
+import socket
+import sys
+import time
+
+THIS = os.path.abspath(__file__)
+REG = os.path.join(os.path.dirname(THIS), "ports.json")
+LOCK = REG + ".lock"
+RANGE = (20000, 49999)
+STALE_S = 30
+
+
+def deterministic(user):
+    def pick(tag):
+        h = int(hashlib.sha256((user + "\x00" + tag).encode()).hexdigest(), 16)
+        return RANGE[0] + h % (RANGE[1] - RANGE[0] - 1)
+
+    cdp = pick("cdp")
+    relay = pick("relay")
+    if relay == cdp:
+        relay = (relay + 1) if relay < RANGE[1] else relay - 1
+    return {"cdp": cdp, "relay": relay}
+
+
+def free_port(used):
+    for _ in range(300):
+        p = random.randrange(RANGE[0], RANGE[1])
+        if p in used:
+            continue
+        s = socket.socket()
+        try:
+            s.bind(("127.0.0.1", p))
+            return p
+        except OSError:
+            continue
+        finally:
+            s.close()
+    raise SystemExit("ports.py: no free port found in %s" % (RANGE,))
+
+
+def read_reg():
+    try:
+        with open(REG) as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def write_reg(reg):
+    tmp = REG + ".tmp.%d" % os.getpid()
+    with open(tmp, "w") as f:
+        json.dump(reg, f, indent=1, sort_keys=True)
+        f.write("\n")
+    os.replace(tmp, REG)
+
+
+def acquire_lock():
+    for _ in range(60):
+        try:
+            fd = os.open(LOCK, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.write(fd, str(os.getpid()).encode())
+            os.close(fd)
+            return True
+        except FileExistsError:
+            try:
+                if time.time() - os.stat(LOCK).st_mtime > STALE_S:
+                    os.unlink(LOCK)  # stale: the holder died
+                    continue
+            except FileNotFoundError:
+                continue
+            time.sleep(0.5)
+    return False
+
+
+def main():
+    user = sys.argv[1] if len(sys.argv) > 1 else (os.environ.get("USER") or "unknown")
+    # Fast path: this user already has an entry.
+    reg = read_reg()
+    entry = reg.get(user)
+    if entry and entry.get("cdp") and entry.get("relay"):
+        print("CDP=%d" % entry["cdp"])
+        print("RELAY=%d" % entry["relay"])
+        return
+    if not acquire_lock():
+        sys.stderr.write("ports.py: registry busy; using deterministic ports\n")
+        entry = deterministic(user)
+    else:
+        try:
+            reg = read_reg()
+            used = set()
+            for e in reg.values():
+                used.update(e.values())
+            entry = {"cdp": free_port(used), "relay": free_port(used | {0})}
+            while entry["relay"] == entry["cdp"]:
+                entry["relay"] = free_port(used | {entry["cdp"]})
+            entry["claimed"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+            entry["host_hint"] = os.uname().nodename
+            reg[user] = entry
+            write_reg(reg)
+        finally:
+            try:
+                os.unlink(LOCK)
+            except OSError:
+                pass
+    print("CDP=%d" % entry["cdp"])
+    print("RELAY=%d" % entry["relay"])
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as exc:  # unwritable share or worse: deterministic fallback
+        user = sys.argv[1] if len(sys.argv) > 1 else (os.environ.get("USER") or "unknown")
+        entry = deterministic(user)
+        sys.stderr.write("ports.py: %s; using deterministic ports\n" % exc)
+        print("CDP=%d" % entry["cdp"])
+        print("RELAY=%d" % entry["relay"])

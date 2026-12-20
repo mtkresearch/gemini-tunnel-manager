@@ -1,0 +1,17 @@
+*.exe
+*.exe.config
+*.pdb
+*.previous*
+*.before-*
+Logs/
+seat-tunnel-logs/
+UserData/
+seat-servers.json
+seat-server.txt
+seat-server-*.txt
+ServerPackage/*.tar.gz
+ServerPackage/*.sha256
+__pycache__/
+*.pyc
+*.tmp
+/Release/

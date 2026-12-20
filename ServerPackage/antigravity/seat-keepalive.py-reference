@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Server-side seat keepalive for the OpenCode-MTK laptop tunnel.
+
+Runs INSIDE the laptop's ssh session (no shell is used): the .bat connects
+with `ssh <server> python3 seat-keepalive.py <port>` instead of `ssh -N ...`.
+The tunnel itself carries this script's stdout nowhere; the script only polls
+the forwarded DevTools port from the server side every 10 s and exits once the
+seat Chrome stops answering (window closed, process killed, tunnel dropped).
+
+When it exits, ssh returns on the laptop, and the .bat restarts the dedicated
+Chrome and reconnects - the seat self-heals after accidental window closes.
+Three consecutive failures (or 30 s of unreachable port) end the session.
+"""
+import socket
+import sys
+import time
+
+PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 9233
+
+
+def probe():
+    try:
+        with socket.create_connection(("127.0.0.1", PORT), timeout=5):
+            return True
+    except OSError:
+        return False
+
+
+# Grace at startup: chrome may still be opening its DevTools port.
+if not probe():
+    for _ in range(5):
+        time.sleep(5)
+        if probe():
+            break
+
+failures = 0
+while True:
+    time.sleep(10)
+    if probe():
+        failures = 0
+        continue
+    failures += 1
+    if failures >= 3:
+        sys.exit(0)

@@ -1,0 +1,10 @@
+{
+  "KeepAwake": true,
+  "ChromeProfile": "%LOCALAPPDATA%\\mtk-gw-chrome-profile",
+  "GeminiUrl": "https://vertexaisearch.cloud.google.com/home/cid/YOUR_CONFIG_ID",
+  "Clusters": [
+    {"Name":"colglx1200","Server":"colglx1200","Port":9233,"Registry":true,"HealthCheck":"Managed"},
+    {"Name":"colglx2002","Server":"colglx2002","Port":25988,"Registry":true,"HealthCheck":"Managed"},
+    {"Name":"colglx2003","Server":"colglx2003","Port":25988,"Registry":true,"HealthCheck":"Managed"}
+  ]
+}
