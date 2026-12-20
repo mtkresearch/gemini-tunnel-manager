@@ -9,7 +9,7 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 
 namespace GeminiTunnelManager {
-    public sealed class MainForm:Form {
+    public sealed partial class MainForm:Form {
         readonly Tunnel[] tunnels;
         readonly BrowserService browser;
         readonly bool preview;
@@ -31,7 +31,7 @@ namespace GeminiTunnelManager {
         internal Action<int,string> PreviewAction=null;
         public MainForm(Tunnel[] tunnels,BrowserService browser):this(tunnels,browser,false){}
         internal MainForm(Tunnel[] tunnels,BrowserService browser,bool preview) {
-            this.tunnels=tunnels;this.browser=browser;this.preview=preview;
+            this.tunnels=tunnels;this.browser=browser;this.preview=preview;updates=new UpdateCoordinator(tunnels,preview);
             cards=new ClusterCard[tunnels.Length];operations=new string[tunnels.Length];reports=new string[tunnels.Length];
             Text="Gemini Tunnel Manager";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             Font=new Font("Segoe UI",10);ForeColor=Ui.Ink;BackColor=Ui.Canvas;
@@ -45,7 +45,7 @@ namespace GeminiTunnelManager {
             root.RowStyles.Add(new RowStyle(SizeType.Percent,100));root.RowStyles.Add(new RowStyle(SizeType.Absolute,30));
 
             TableLayoutPanel header=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Margin=Padding.Empty};
-            header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,222));
+            header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,330));
             TableLayoutPanel brand=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=2,Margin=Padding.Empty};
             brand.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,46));brand.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
             brand.RowStyles.Add(new RowStyle(SizeType.Absolute,35));brand.RowStyles.Add(new RowStyle(SizeType.Percent,100));
@@ -57,10 +57,10 @@ namespace GeminiTunnelManager {
             FlowLayoutPanel topActions=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.RightToLeft,
                 WrapContents=false,Padding=new Padding(0,10,0,0),Margin=Padding.Empty};
             Button trayButton=Ui.Button("To tray",false),settings=Ui.Button("Settings",false);
-            trayButton.Width=92;settings.Width=106;trayButton.Height=settings.Height=36;
+            updateButton=Ui.Button("Updates",false);updateButton.Width=100;updateButton.Height=36;updateButton.Name="Updates";updateButton.Click+=(s,e)=>OpenUpdates();trayButton.Width=92;settings.Width=106;trayButton.Height=settings.Height=36;
             trayButton.Name="To tray";settings.Name="Settings";
             trayButton.Click+=(s,e)=>Hide();settings.Click+=async(s,e)=>await EditSettings();
-            topActions.Controls.AddRange(new Control[]{trayButton,settings});header.Controls.Add(topActions,1,0);root.Controls.Add(header,0,0);
+            topActions.Controls.AddRange(new Control[]{trayButton,settings,updateButton});header.Controls.Add(topActions,1,0);root.Controls.Add(header,0,0);
 
             Surface browserPanel=new Surface{Dock=DockStyle.Fill,Margin=Padding.Empty,Padding=new Padding(16,10,16,10)};
             TableLayoutPanel browserLayout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=3,RowCount=1,Margin=Padding.Empty};
@@ -136,15 +136,15 @@ namespace GeminiTunnelManager {
                 ContextMenuStrip menu=new ContextMenuStrip();menu.Items.Add("Open monitor",null,(s,e)=>Restore());
                 menu.Items.Add("Start all",null,(s,e)=>{foreach(Tunnel tunnel in tunnels)tunnel.Start();});
                 menu.Items.Add("Stop all",null,async(s,e)=>await Task.WhenAll(tunnels.Select(t=>t.Stop())));
-                menu.Items.Add(new ToolStripSeparator());menu.Items.Add("Quit",null,async(s,e)=>await Quit());
-                tray=new NotifyIcon{Icon=Icon,Text="Gemini Tunnel Manager",Visible=true,ContextMenuStrip=menu};tray.DoubleClick+=(s,e)=>Restore();
+                menu.Items.Add(new ToolStripSeparator());menu.Items.Add("Updates",null,(s,e)=>OpenUpdates());menu.Items.Add("Quit",null,async(s,e)=>await Quit());
+                tray=new NotifyIcon{Icon=Icon,Text="Gemini Tunnel Manager",Visible=true,ContextMenuStrip=menu};tray.DoubleClick+=(s,e)=>Restore();tray.BalloonTipClicked+=(s,e)=>OpenUpdates();
                 Resize+=(s,e)=>{if(WindowState==FormWindowState.Minimized)Hide();};
                 FormClosing+=(s,e)=>{if(!exiting){e.Cancel=true;Hide();}};
                 Access.Prompt=(cluster,error)=>!IsDisposed&&IsHandleCreated&&(bool)Invoke((Func<bool>)(()=>PromptCredential(cluster,error)));
                 SystemEvents.PowerModeChanged+=PowerChanged;
                 timer=new System.Windows.Forms.Timer{Interval=1000};timer.Tick+=(s,e)=>TickMonitor();timer.Start();
             }
-            RefreshMonitor();
+            updates.Changed+=UpdatesChanged;updates.Notify+=NotifyUpdates;UpdatesChanged();RefreshMonitor();
         }
         static TextBox MonitorBox(string name){return new TextBox{Multiline=true,ReadOnly=true,WordWrap=true,ScrollBars=ScrollBars.Vertical,
             Dock=DockStyle.Fill,Font=new Font("Consolas",10),BackColor=Ui.Canvas,ForeColor=Ui.Ink,BorderStyle=BorderStyle.None,Name=name,AccessibleName=name};}
@@ -172,7 +172,7 @@ namespace GeminiTunnelManager {
         void RefreshMonitor(){
             int running=0;
             for(int i=0;i<tunnels.Length;i++){
-                Snapshot status=tunnels[i].Read();cards[i].RefreshState(tunnels[i].Config,status,tunnels[i].ServerStatus,tunnels[i].ServerBusy,operations[i]);
+                Snapshot status=tunnels[i].Read();cards[i].RefreshState(tunnels[i].Config,status,tunnels[i].ServerStatus,tunnels[i].ServerBusy,operations[i]??(appUpdating?"App update":null));
                 if(status.State=="Running")running++;
             }
             summary.Text=running+" of "+tunnels.Length+" running";summary.ForeColor=running==tunnels.Length?Ui.Green:Ui.Muted;
@@ -182,7 +182,7 @@ namespace GeminiTunnelManager {
             UpdateMonitor();
         }
         void TickMonitor(){
-            if(showRequest.WaitOne(0))Restore();RefreshMonitor();
+            if(showRequest.WaitOne(0))Restore();RefreshMonitor();BeginAutomaticUpdateCheck();
             if(chromeTick++%5==0&&!chromeProbeBusy){
                 chromeProbeBusy=true;
                 Task.Run(()=>BrowserService.Ready()).ContinueWith(result=>{
@@ -236,7 +236,7 @@ namespace GeminiTunnelManager {
         public Task ConfigureConnections(){return EditSettings();}
         async Task EditSettings(){
             if(preview)return;
-            if(operations.Any(x=>x!=null)||tunnels.Any(t=>t.ServerBusy)){MessageBox.Show(this,"Wait for server operations to finish before changing connections.");return;}
+            if(appUpdating||updates.Busy||operations.Any(x=>x!=null)||tunnels.Any(t=>t.ServerBusy)){MessageBox.Show(this,"Wait for server operations to finish before changing connections.");return;}
             bool[] resume=tunnels.Select(t=>t.Read().Desired).ToArray();await Task.WhenAll(tunnels.Select(t=>t.Stop()));
             using(SettingsDialog dialog=new SettingsDialog())dialog.ShowDialog(this);
             for(int i=0;i<tunnels.Length;i++)if(resume[i])tunnels[i].Start();RefreshMonitor();
@@ -271,7 +271,7 @@ namespace GeminiTunnelManager {
                 if(tray!=null){tray.Visible=false;tray.ContextMenuStrip.Dispose();tray.Dispose();}
                 if(showRequest!=null)showRequest.Dispose();
                 if(!preview){SystemEvents.PowerModeChanged-=PowerChanged;Access.Prompt=null;Awake.Update(false);}
-                hints.Dispose();
+                updates.Changed-=UpdatesChanged;updates.Notify-=NotifyUpdates;hints.Dispose();
             }
             base.Dispose(disposing);
         }

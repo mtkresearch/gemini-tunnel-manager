@@ -41,3 +41,5 @@ controls, cluster-specific diagnostics, and standard/compact/enlarged layouts.
 It briefly displays native preview windows, makes no SSH connections, and stores
 screenshots under ignored `.oil-ui/shots`. Mixed-state screenshots are fixtures.
 Native control bounds, text and window screenshots replace HTML-only browser lint.
+
+The Updates window follows the monitor's existing light surfaces and indigo controls. It separates app updates from per-cluster CLI updates, shows Installed and Latest explicitly, uses amber/green/red for availability/current/failure, and includes a visible automatic-check opt-out. Checks are silent; installation requires a user action and app restart requires confirmation.

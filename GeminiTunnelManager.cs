@@ -442,7 +442,7 @@ namespace GeminiTunnelManager {
     public static class Program {
         [STAThread] public static int Main(string[] args) {
             Directory.CreateDirectory(Paths.Logs);
-            try{TeamConfig.Load();}catch(Exception error){MessageBox.Show(error.Message,"Check connection settings");return 1;}
+            string[] resumeTargets=null;try{TeamConfig.Load();int resumeAt=Array.IndexOf(args,"--resume-targets");if(resumeAt>=0){if(resumeAt+1>=args.Length)throw new InvalidDataException("Missing resume targets.");resumeTargets=AppUpdates.DecodeResume(args[resumeAt+1],TeamConfig.Current.Clusters.Select(c=>c.Name).ToArray());}}catch(Exception error){MessageBox.Show(error.Message,"Check connection settings");return 1;}
             if(args.Contains("--provision-servers"))return ProvisionServers();
             if(args.Length>0&&args[0]=="--test-engine")return EngineTest();
             bool owned;
@@ -463,7 +463,7 @@ namespace GeminiTunnelManager {
                         form.Shown+=async(s,e)=>{
                             if(TeamConfig.Current.GeminiUrl.Contains("YOUR_CONFIG_ID"))await form.ConfigureConnections();
                             if((args.Contains("--start-both")||args.Contains("--start-all"))&&!TeamConfig.Current.GeminiUrl.Contains("YOUR_CONFIG_ID"))
-                                foreach(Tunnel t in tunnels)t.Start();
+                                foreach(Tunnel t in tunnels)t.Start();else if(resumeTargets!=null&&!TeamConfig.Current.GeminiUrl.Contains("YOUR_CONFIG_ID"))foreach(Tunnel t in tunnels.Where(t=>resumeTargets.Contains(t.Config.Name)))t.Start();
                         };
                         if(args.Contains("--preview"))form.Shown+=async(s,e)=>{await Task.Delay(2000);form.SavePreview(Path.Combine(Path.GetTempPath(),"gemini-tunnel-manager.png"));};
                         Application.Run(form);

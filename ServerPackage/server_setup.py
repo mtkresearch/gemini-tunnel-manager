@@ -91,41 +91,9 @@ def install_node(staging):
     os.replace(link, parent / "node")
     return str(parent / "node/bin/node")
 def install_cli(staging):
-    target = HOME / ".local/bin/agy"
-    if target.is_file() and os.access(target, os.X_OK):
-        run([str(target), "--version"], timeout=30)
-        say("Keeping the existing Antigravity CLI")
-        return
-    arch = {"x86_64": "amd64", "aarch64": "arm64"}.get(platform.machine())
-    if not arch or platform.system() != "Linux":
-        raise RuntimeError("Automatic CLI installation supports Linux x86_64 and arm64")
-    libc = platform.libc_ver()[0]
-    system = "linux_" + arch + ("_musl" if libc == "musl" else "")
-    base = "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app"
-    manifest = read_json(base + "/manifests/" + system + ".json")
-    url, expected = manifest["url"], manifest["sha512"].lower()
-    archive = staging / "agy.download"
-    say("Downloading Antigravity " + str(manifest.get("version", "")) + " and verifying SHA512")
-    fetch(url, archive)
-    if digest(archive, "sha512") != expected:
-        raise RuntimeError("Antigravity CLI checksum mismatch")
-    binary = staging / "agy"
-    if tarfile.is_tarfile(archive):
-        with tarfile.open(archive) as bundle:
-            member = next((m for m in bundle.getmembers() if m.isfile() and m.name.lstrip("./") == "antigravity"), None)
-            if member is None:
-                raise RuntimeError("Antigravity binary missing from archive")
-            with bundle.extractfile(member) as source, open(binary, "wb") as output:
-                shutil.copyfileobj(source, output)
-    else:
-        shutil.copyfile(archive, binary)
-    binary.chmod(0o700)
-    run([str(binary), "--version"], timeout=30)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    temporary = target.with_name("agy.tmp." + str(os.getpid()))
-    shutil.copyfile(binary, temporary)
-    temporary.chmod(0o700)
-    os.replace(temporary, target)
+    from cli_updates import ensure_cli
+    ensure_cli(staging)
+
 def main():
     source = pathlib.Path(__file__).resolve().parent
     port = int(sys.argv[1])
@@ -148,6 +116,7 @@ def main():
             release.mkdir()
         shutil.copytree(source / "antigravity", release, dirs_exist_ok=True)
         shutil.copyfile(source / "server_status.py", release / "server_status.py")
+        shutil.copyfile(source / "cli_updates.py", release / "cli_updates.py")
         shutil.copyfile(release / "ports.py-reference", release / "ports.py")
         for name in ("run_agy.sh", "server_status.py", "ports.py", "tunnel-health.py"):
             (release / name).chmod(0o700)

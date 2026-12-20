@@ -32,9 +32,13 @@ Settings let each team member configure their own SSH targets, Gemini URL and de
 
 ![Connection settings with example SSH aliases and a generic Chrome profile path](https://raw.githubusercontent.com/mtkresearch/gemini-tunnel-manager/main/docs/screenshots/settings.png)
 
+App and CLI updates are managed in one window, with independent cluster actions and a visible automatic-check preference.
+
+![App and per-cluster Antigravity CLI update checking with preview versions](https://raw.githubusercontent.com/mtkresearch/gemini-tunnel-manager/main/docs/screenshots/updates.png)
+
 </details>
 
-Screenshots use preview data. Hostnames, timing values and diagnostics are examples; no personal credentials or private network addresses are shown.
+Screenshots use preview data. Hostnames, versions, timing values and diagnostics are examples; no personal credentials or private network addresses are shown.
 
 ## Install from source
 
@@ -57,6 +61,16 @@ SSH targets default to colglx1200, colglx2002 and colglx2003. Set each entry to 
 - Reopening the executable brings the existing monitor forward.
 
 One dedicated Chrome profile is shared by the cluster tunnels. Changing or restarting that browser affects their Gemini connection. Coding sessions are launched by the user.
+
+## Updates
+
+Open **Updates** in the monitor or tray menu. App and per-cluster Antigravity CLI versions are checked shortly after startup and every six hours. **Check now** refreshes them manually. A tray notification and the monitor's Updates indicator announce new versions once per version. Disable automatic checks in the Updates window if preferred. Failed checks retry after 30 minutes and show their errors; they never install anything automatically.
+
+**App updates:** choose **Install update**. The app downloads the latest stable release from this GitHub repository, verifies its SHA256 and per-file manifest, and asks before restarting. Only application files are replaced. Connection settings, saved Windows credentials, Chrome profile, logs and user data are preserved. Previously running tunnels reconnect; stopped tunnels stay stopped. Program-file backups and update logs are retained under `%LOCALAPPDATA%\GeminiTunnelManagerUpdates`. Failed file replacement rolls back the program files and attempts to reopen the previous app.
+
+**CLI updates:** the Updates table shows Installed and Latest for each cluster. Choose **Update CLI** on that cluster to install the exact version shown. The official Antigravity manifest and SHA512 checksum are verified, a backup is retained under `~/.cache/gemini-tunnel-manager/cli-backups`, and only `~/.local/bin/agy` is atomically replaced. Login files, project files and the `agi` wrapper are preserved. Running sessions keep the previous binary; start a new session to use the new version. A changed upstream manifest requires a fresh check. Use Setup server first if the CLI is not installed.
+
+Users of v1.1.0 or earlier need to install an update-enabled Windows release once; those versions do not contain the updater. Source builds should use the packaged installer for in-app updates. Network checks use the Windows HTTPS/certificate/proxy policy and ordinary authorized SSH access; update failures never disable certificate or host-key verification.
 
 ## Sleep and reconnect
 
@@ -97,7 +111,7 @@ Logs contains monitor and server-setup diagnostics. seat-tunnel-logs contains SS
 
 ## Build and internal distribution
 
-Run Package-Release.ps1 -Version 1.1.0 to build a downloadable Windows ZIP and SHA256SUMS under Release.
+Run Package-Release.ps1 -Version 1.2.0 to build a downloadable Windows ZIP and SHA256SUMS under Release.
 
 Run Build.ps1 to compile Gemini Tunnel Manager.next.exe, build the SSH askpass helper, and regenerate the checksummed server package. This uses the Windows .NET Framework compiler and does not require a downloaded NuGet toolchain.
 
@@ -116,3 +130,5 @@ Managed server watchdogs release their own user SSH session after repeated lapto
 ## UI verification
 
 Run Tests/Run-UiSmoke.ps1 to exercise all cluster action mappings, per-cluster diagnostics, status and busy controls, and standard/compact/enlarged layouts. Native preview windows appear briefly. The checks do not connect to SSH or change saved settings. Screenshots and test binaries are stored under ignored .oil-ui. DESIGN.md records the monitor's visual and interaction rules.
+
+Run Tests/Run-UpdateSmoke.ps1 for app update integrity, settings preservation, rollback and tunnel-resume checks. Run python Tests/test_cli_updates.py on Linux to include active-session preservation; the remaining CLI tests also run on Windows.

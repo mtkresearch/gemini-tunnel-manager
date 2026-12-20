@@ -1,4 +1,4 @@
-param([ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version='1.1.0')
+param([ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version='1.2.0')
 $ErrorActionPreference='Stop'
 $root=$PSScriptRoot
 & (Join-Path $root 'Build.ps1')
@@ -8,13 +8,13 @@ if(-not $stage.StartsWith($release.TrimEnd('\')+'\',[StringComparison]::OrdinalI
 if(Test-Path -LiteralPath $stage){Remove-Item -LiteralPath $stage -Recurse -Force}
 New-Item -ItemType Directory -Path $stage -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $root 'Gemini Tunnel Manager.next.exe') -Destination (Join-Path $stage 'Gemini Tunnel Manager.exe')
-foreach($file in @('GeminiSshAskPass.exe','Gemini.ico','Seat_Ssh.ps1','seat-servers.example.json','README.md','Install.ps1','Install.cmd')){
+foreach($file in @('GeminiUpdater.exe','GeminiSshAskPass.exe','Gemini.ico','Seat_Ssh.ps1','seat-servers.example.json','README.md','Install.ps1','Install.cmd')){
     Copy-Item -LiteralPath (Join-Path $root $file) -Destination (Join-Path $stage $file)
 }
 $start=(Get-Content -LiteralPath (Join-Path $root 'Install.cmd') -Raw).Replace('& $installer"','& $installer -Portable"')
 [IO.File]::WriteAllText((Join-Path $stage 'Start.cmd'),$start,[Text.Encoding]::ASCII)
 New-Item -ItemType Directory -Path (Join-Path $stage 'ServerPackage') -Force | Out-Null
-foreach($file in @('antigravity-server.tar.gz','antigravity-server.tar.gz.sha256')){
+foreach($file in @('antigravity-server.tar.gz','antigravity-server.tar.gz.sha256','cli_updates.py')){
     Copy-Item -LiteralPath (Join-Path $root "ServerPackage\$file") -Destination (Join-Path $stage "ServerPackage\$file")
 }
 $entries=@(Get-ChildItem -LiteralPath $stage -Recurse -File | ForEach-Object {

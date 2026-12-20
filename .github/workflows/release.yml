@@ -5,11 +5,28 @@ on:
       tag:
         description: Existing release tag to build
         required: true
-        default: v1.1.0
+        default: v1.2.0
 permissions:
   contents: read
 jobs:
+  cli-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Verify CLI updater and active-session preservation on Linux
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git clone --depth 1 --branch "$RELEASE_TAG" "https://github.com/$GH_REPO.git" source
+          if [ -f source/Tests/test_cli_updates.py ]; then
+            python3 source/Tests/test_cli_updates.py -v
+          fi
   windows-release:
+    needs: cli-tests
     runs-on: windows-2022
     timeout-minutes: 15
     permissions:
@@ -25,6 +42,16 @@ jobs:
           if ($env:RELEASE_TAG -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Expected a version tag such as v1.0.0' }
           git clone --depth 1 --branch $env:RELEASE_TAG "https://github.com/$env:GH_REPO.git" source
           if ($LASTEXITCODE -ne 0) { throw 'Tagged source checkout failed' }
+      - name: Check updater safety and CLI integrity
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:GITHUB_WORKSPACE 'source'
+          if (Test-Path -LiteralPath (Join-Path $root 'Tests/Run-UpdateSmoke.ps1')) {
+            & (Join-Path $root 'Tests/Run-UpdateSmoke.ps1')
+            python (Join-Path $root 'Tests/test_cli_updates.py') -v
+            if ($LASTEXITCODE -ne 0) { throw 'CLI update checks failed' }
+          }
       - name: Build and check Windows package
         shell: pwsh
         run: |

@@ -8,7 +8,7 @@ New-Item -ItemType Directory -Path $bin -Force | Out-Null
 New-Item -ItemType Directory -Path $output -Force | Out-Null
 $compiler=Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $exe=Join-Path $bin 'Gemini-UI-Smoke.exe'
-& $compiler /nologo /codepage:65001 /target:winexe /platform:x64 /main:GeminiTunnelManager.UiSmoke "/out:$exe" "/win32icon:$root\Gemini.ico" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Management.dll /reference:System.Web.Extensions.dll /reference:System.Security.dll "$root\GeminiTunnelManager.cs" "$root\TeamFeatures.cs" "$root\MonitorForm.cs" "$root\MonitorTheme.cs" "$root\AssemblyInfo.cs" "$PSScriptRoot\UiSmoke.cs"
+& $compiler /nologo /codepage:65001 /target:winexe /platform:x64 /main:GeminiTunnelManager.UiSmoke "/out:$exe" "/win32icon:$root\Gemini.ico" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Management.dll /reference:System.Web.Extensions.dll /reference:System.Security.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll "$root\GeminiTunnelManager.cs" "$root\TeamFeatures.cs" "$root\MonitorForm.cs" "$root\MonitorTheme.cs" "$root\AppUpdates.cs" "$root\UpdateHttp.cs" "$root\UpdateServices.cs" "$root\UpdatesDialog.cs" "$root\MainForm.Updates.cs" "$root\AssemblyInfo.cs" "$PSScriptRoot\UiSmoke.cs"
 if($LASTEXITCODE -ne 0){throw 'UI test compilation failed.'}
 # These are real UI tests: native forms appear briefly so PrintWindow can capture them.
 # Preview mode never starts SSH, checks Chrome, saves connection settings or creates tray icons.

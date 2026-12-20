@@ -200,7 +200,7 @@ namespace GeminiTunnelManager {
         }
     }
     public sealed partial class Tunnel {
-        readonly SemaphoreSlim serverGate=new SemaphoreSlim(1,1);
+        readonly SemaphoreSlim serverGate=new SemaphoreSlim(1,1);internal volatile bool PauseServerChecks;
         int serverBusy;
         DateTime lastServerCheck=DateTime.MinValue;
         ServerInfo serverInfo=new ServerInfo();
@@ -208,7 +208,7 @@ namespace GeminiTunnelManager {
         public ServerInfo ServerStatus{get{lock(gate)return serverInfo;}}
         void SetServer(ServerInfo value){lock(gate)serverInfo=value;}
         public void ScheduleServerCheck() {
-            lock(gate){if(ServerBusy||DateTime.UtcNow-lastServerCheck<TimeSpan.FromSeconds(90))return;lastServerCheck=DateTime.UtcNow;}
+            lock(gate){if(PauseServerChecks||ServerBusy||DateTime.UtcNow-lastServerCheck<TimeSpan.FromSeconds(90))return;lastServerCheck=DateTime.UtcNow;}
             Task check=CheckServer(false);
             check.ContinueWith(failed=>Log(failed.Exception.GetBaseException().Message),TaskContinuationOptions.OnlyOnFaulted);
         }

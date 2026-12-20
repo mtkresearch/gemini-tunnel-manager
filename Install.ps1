@@ -37,12 +37,12 @@ $running=@(Get-Process -Name 'Gemini Tunnel Manager' -ErrorAction SilentlyContin
 if($running){throw 'Quit the installed app from its system tray menu before updating.'}
 New-Item -ItemType Directory -Path $resolved -Force | Out-Null
 Copy-Item -LiteralPath $appSource -Destination (Join-Path $resolved 'Gemini Tunnel Manager.exe') -Force
-foreach($file in @('GeminiSshAskPass.exe','Gemini.ico','Seat_Ssh.ps1','seat-servers.example.json','README.md')){
+foreach($file in @('GeminiUpdater.exe','GeminiSshAskPass.exe','Gemini.ico','Seat_Ssh.ps1','seat-servers.example.json','README.md')){
     Copy-Item -LiteralPath (Join-Path $root $file) -Destination (Join-Path $resolved $file) -Force
 }
 if(Test-Path -LiteralPath $manifestPath){Unblock-File -LiteralPath (Join-Path $resolved 'Seat_Ssh.ps1')}
 New-Item -ItemType Directory -Path (Join-Path $resolved 'ServerPackage') -Force | Out-Null
-foreach($file in @('antigravity-server.tar.gz','antigravity-server.tar.gz.sha256')){
+foreach($file in @('antigravity-server.tar.gz','antigravity-server.tar.gz.sha256','cli_updates.py')){
     Copy-Item -LiteralPath (Join-Path $root "ServerPackage\$file") -Destination (Join-Path $resolved "ServerPackage\$file") -Force
 }
 if(-not(Test-Path -LiteralPath (Join-Path $resolved 'seat-servers.json'))){

@@ -21,7 +21,7 @@ namespace GeminiTunnelManager {
         static void Set(object value,string name,object data){value.GetType().GetField(name,BindingFlags.NonPublic|BindingFlags.Instance).SetValue(value,data);}
         static void Invoke(object value,string name){value.GetType().GetMethod(name,BindingFlags.NonPublic|BindingFlags.Instance).Invoke(value,null);}
         static void Layout(MainForm form){form.PerformLayout();Application.DoEvents();}
-        static void CheckLayout(MainForm form){
+        static void CheckLayout(Form form){
             foreach(Button button in Descendants(form).OfType<Button>().Where(b=>b.Visible)){
                 Check(button.Width>=60&&button.Height>=25,"Small action target: "+button.Name);
                 Size label=TextRenderer.MeasureText(button.Text,button.Font,Size.Empty,TextFormatFlags.NoPadding);
@@ -114,6 +114,27 @@ namespace GeminiTunnelManager {
                     // Larger text exercises the same native font-based scaling path used for accessibility.
                     form.Scale(new SizeF(1.25f,1.25f));Layout(form);CheckLayout(form);Shot(form,Path.Combine(output,"monitor-scaled.png"));
                     form.Hide();
+                    UpdateCoordinator updates=(UpdateCoordinator)typeof(MainForm).GetField("updates",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(form);
+                    updates.Release=new AppRelease{Version="1.3.0",Available=true,Page="https://github.com/mtkresearch/gemini-tunnel-manager/releases/tag/v1.3.0"};
+                    updates.AppStatus="v1.3.0 available";
+                    updates.Cli[0]=new CliUpdateInfo{installed="1.6.1",latest="1.7.0",available=true,state="Update available"};
+                    updates.Cli[1]=new CliUpdateInfo{installed="1.6.1",latest="1.6.1",state="Up to date"};
+                    updates.Cli[2]=new CliUpdateInfo{state="Check failed",error="Cluster is unavailable. Retry when connected."};
+                    Invoke(form,"UpdatesChanged");Check(Find<Button>(form,"Updates").Text=="Updates · 2","Update indicator count is inaccurate");
+                    Check(updates.CollectNotices().Length==2,"App/CLI notification not reported");
+                    Check(updates.CollectNotices().Length==0,"Duplicate notification for the same versions");
+                    UpdatePreferences restored=AppUpdates.Json<UpdatePreferences>(AppUpdates.Serialize(updates.Preferences));
+                    Check(restored.AppNotified=="1.3.0"&&restored.CliNotified["colglx1200"]=="1.7.0","Notification state cannot be persisted");
+                    using(UpdatesDialog dialog=new UpdatesDialog(updates,tunnels.Select(t=>t.Config.Name).ToArray(),()=>System.Threading.Tasks.Task.CompletedTask)){
+                        dialog.Show();Application.DoEvents();CheckLayout(dialog);Shot(dialog,Path.Combine(output,"updates.png"));
+                        Check(Find<Button>(dialog,"Install app update").Enabled,"Available app update cannot be installed");
+                        updates.Checking=true;Invoke(dialog,"RefreshStatus");
+                        Check(!Find<Button>(dialog,"Install app update").Enabled,"Install allowed while checking updates");
+                        Check(!Find<Button>(dialog,"Check updates now").Enabled,"Duplicate update checks allowed");
+                        updates.Checking=false;Invoke(dialog,"RefreshStatus");
+                        Find<CheckBox>(dialog,"Automatic update checks").Checked=false;
+                        Check(!updates.Preferences.Automatic,"Automatic update opt-out ignored");dialog.Hide();
+                    }
                 }
                 using(SettingsDialog settings=new SettingsDialog()){
                     settings.Show();Application.DoEvents();Shot(settings,Path.Combine(output,"settings.png"));settings.Hide();
