@@ -1,0 +1,54 @@
+name: Build release downloads
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to build
+        required: true
+        default: v1.0.0
+permissions:
+  contents: read
+jobs:
+  windows-release:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Fetch tagged source
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RELEASE_TAG -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Expected a version tag such as v1.0.0' }
+          git clone --depth 1 --branch $env:RELEASE_TAG "https://github.com/$env:GH_REPO.git" source
+          if ($LASTEXITCODE -ne 0) { throw 'Tagged source checkout failed' }
+      - name: Build and check Windows package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:GITHUB_WORKSPACE 'source'
+          $version = $env:RELEASE_TAG.Substring(1)
+          & (Join-Path $root 'Package-Release.ps1') -Version $version
+          $zip = Join-Path $root "Release/Gemini-Tunnel-Manager-v$version-win-x64.zip"
+          if (-not (Test-Path -LiteralPath $zip)) { throw 'Release archive missing' }
+          $extracted = Join-Path $env:RUNNER_TEMP 'release-smoke'
+          Expand-Archive -LiteralPath $zip -DestinationPath $extracted
+          $destination = Join-Path $env:RUNNER_TEMP 'installed-smoke'
+          & (Join-Path $extracted 'Install.ps1') -Destination $destination -NoLaunch -NoShortcut
+          $exe = Join-Path $destination 'Gemini Tunnel Manager.exe'
+          if (-not (Test-Path -LiteralPath $exe)) { throw 'Prebuilt installation failed' }
+          if ((Get-Item -LiteralPath $exe).VersionInfo.ProductVersion -ne $version) { throw 'Installed version mismatch' }
+          if (Test-Path -LiteralPath (Join-Path $extracted 'seat-servers.json')) { throw 'Personal settings in release' }
+      - name: Upload verified release downloads
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:RELEASE_TAG.Substring(1)
+          $release = Join-Path $env:GITHUB_WORKSPACE 'source/Release'
+          gh release upload $env:RELEASE_TAG (Join-Path $release "Gemini-Tunnel-Manager-v$version-win-x64.zip") (Join-Path $release 'SHA256SUMS') --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'Release asset upload failed' }
