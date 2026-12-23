@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360"
+     role="img" aria-labelledby="title description">
+  <title id="title">Gemini Tunnel Manager</title>
+  <desc id="description">Windows tray app that manages three SSH tunnels from a shared Chrome sign-in profile to approved Linux clusters.</desc>
+
+  <defs>
+    <clipPath id="frame">
+      <rect width="1200" height="360" rx="20"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#frame)" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif">
+    <rect width="1200" height="360" fill="#F5F7FB"/>
+    <path d="M651 0H1200V360H651z" fill="#EEEDFC"/>
+    <path d="M651 0V360" stroke="#D8D8ED" stroke-width="2"/>
+
+    <g id="project-title">
+      <rect x="54" y="46" width="30" height="30" rx="8" fill="#007D82"/>
+      <path d="M61 54h16v13H61zM62 63h14M65 70h8" fill="none" stroke="#FFFFFF"
+            stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="97" y="68" fill="#4742BE" font-size="21" font-weight="700" letter-spacing="2">WINDOWS TRAY APP</text>
+
+      <text x="53" y="161" fill="#1A2235" font-size="80" font-weight="700" letter-spacing="-2.5">Gemini Tunnel</text>
+      <text x="53" y="241" fill="#1A2235" font-size="80" font-weight="700" letter-spacing="-2.5">Manager</text>
+      <text x="56" y="306" fill="#56637A" font-size="28">Gemini Enterprise on approved Linux clusters</text>
+    </g>
+
+    <g id="tunnel-topology">
+      <text x="691" y="68" fill="#4742BE" font-size="21" font-weight="700" letter-spacing="2">SSH TUNNELS</text>
+      <path d="M690 86H1144" stroke="#D8D8ED" stroke-width="2"/>
+
+      <g fill="none" stroke="#4742BE" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M839 191H864Q880 191 880 175V151Q880 137 894 137H962"/>
+        <path d="M839 211H962"/>
+        <path d="M839 231H864Q880 231 880 247V271Q880 285 894 285H962"/>
+      </g>
+
+      <g id="chrome-profile">
+        <rect x="690" y="147" width="150" height="128" rx="12" fill="#FFFFFF" stroke="#C1BEE6" stroke-width="2"/>
+        <rect x="705" y="163" width="31" height="24" rx="4" fill="none" stroke="#007D82" stroke-width="2"/>
+        <path d="M705 170h31" stroke="#007D82" stroke-width="2"/>
+        <text x="705" y="218" fill="#1A2235" font-size="22" font-weight="700">Chrome</text>
+        <text x="705" y="245" fill="#56637A" font-size="20">Shared profile</text>
+      </g>
+
+      <g id="linux-clusters" fill="#FFFFFF" stroke="#C1BEE6" stroke-width="2">
+        <rect x="962" y="109" width="182" height="56" rx="12"/>
+        <rect x="962" y="183" width="182" height="56" rx="12"/>
+        <rect x="962" y="257" width="182" height="56" rx="12"/>
+      </g>
+      <g fill="#007D82">
+        <circle cx="982" cy="137" r="4"/>
+        <circle cx="982" cy="211" r="4"/>
+        <circle cx="982" cy="285" r="4"/>
+      </g>
+      <g fill="#1A2235" font-size="20" font-weight="600">
+        <text x="997" y="144">Linux cluster A</text>
+        <text x="997" y="218">Linux cluster B</text>
+        <text x="997" y="292">Linux cluster C</text>
+      </g>
+    </g>
+  </g>
+</svg>
