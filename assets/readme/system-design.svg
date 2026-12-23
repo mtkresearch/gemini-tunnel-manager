@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640"
+     role="img" aria-labelledby="title description">
+  <title id="title">Gemini Tunnel Manager system design</title>
+  <desc id="description">The Windows tray monitor starts Chrome for sign-in and manages SSH on each Linux cluster. On the cluster, the Antigravity CLI sends requests to a local relay. The relay reaches the Windows Chrome session through reverse SSH, and Chrome communicates with Gemini Enterprise over HTTPS.</desc>
+
+  <defs>
+    <marker id="management-arrow" markerWidth="14" markerHeight="14" refX="12" refY="7"
+            orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 14 14">
+      <path d="M1 1l12 6-12 6z" fill="#56637A"/>
+    </marker>
+    <marker id="request-arrow" markerWidth="14" markerHeight="14" refX="12" refY="7"
+            orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 14 14">
+      <path d="M1 1l12 6-12 6z" fill="#4742BE"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="640" rx="20" fill="#F5F7FB"/>
+
+  <g font-family="Segoe UI, -apple-system, BlinkMacSystemFont, sans-serif">
+    <g id="host-boundaries" stroke="#D8D8ED" stroke-width="2">
+      <rect x="48" y="46" width="405" height="428" rx="16" fill="#FFFFFF"/>
+      <rect x="747" y="46" width="405" height="428" rx="16" fill="#FFFFFF"/>
+      <path d="M76 104H425M775 104H1124"/>
+      <g fill="#1A2235" stroke="none" font-size="32" font-weight="700">
+        <text x="76" y="89">Windows workstation</text>
+        <text x="775" y="89">Linux cluster</text>
+      </g>
+    </g>
+
+    <g id="service-connections" fill="none" stroke-width="3">
+      <g stroke="#56637A" stroke-dasharray="8 7" marker-end="url(#management-arrow)">
+        <path d="M426 164H773"/>
+        <path d="M112 200V369"/>
+      </g>
+      <g stroke="#4742BE" marker-end="url(#request-arrow)">
+        <path d="M812 311V369"/>
+        <path d="M774 409H427"/>
+        <path d="M251 449V526"/>
+      </g>
+    </g>
+
+    <g id="services" fill="#EEEDFC" stroke="#C1BEE6" stroke-width="2">
+      <rect x="76" y="128" width="350" height="72" rx="12"/>
+      <rect x="76" y="370" width="350" height="79" rx="12"/>
+      <rect x="774" y="128" width="350" height="72" rx="12"/>
+      <rect x="774" y="240" width="350" height="71" rx="12"/>
+      <rect x="774" y="370" width="350" height="79" rx="12"/>
+      <rect x="76" y="527" width="350" height="75" rx="12" fill="#E5F3F1" stroke="#9BCBC8"/>
+    </g>
+
+    <g id="service-labels" fill="#1A2235" font-size="34" font-weight="700">
+      <text x="99" y="177">Tray monitor</text>
+      <text x="99" y="421">Dedicated Chrome</text>
+      <text x="797" y="177">SSH service</text>
+      <text x="797" y="288">Antigravity CLI</text>
+      <text x="797" y="421">Local relay</text>
+      <text x="99" y="576">Gemini Enterprise</text>
+    </g>
+
+    <g id="connection-labels" font-size="24" font-weight="600">
+      <g fill="#56637A">
+        <text x="600" y="146" text-anchor="middle">SSH setup and checks</text>
+        <text x="133" y="289">Opens for sign-in</text>
+      </g>
+      <g fill="#4742BE">
+        <text x="600" y="391" text-anchor="middle">Reverse SSH tunnel</text>
+        <text x="834" y="348">Local HTTP</text>
+        <text x="275" y="514">HTTPS</text>
+      </g>
+    </g>
+
+    <g id="legend" fill="#56637A" font-size="23">
+      <path d="M775 548h58" stroke="#56637A" stroke-width="3" stroke-dasharray="8 7"/>
+      <text x="855" y="556">Management and sign-in</text>
+      <path d="M775 581h58" stroke="#4742BE" stroke-width="3"/>
+      <text x="855" y="589">Gemini requests</text>
+    </g>
+  </g>
+</svg>
